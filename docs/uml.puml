@@ -1,0 +1,197 @@
+@startuml ExecutiveLedgerUML
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package exceptions {
+    class NoMovesRemainingException <<Exception>>
+    class StrategyLockedException <<Exception>>
+    class MaxLevelReachedException <<Exception>>
+    class InvalidSaveDataException <<Exception>>
+}
+
+package model.strategy {
+    interface CategoryStrategy {
+        + getCategory() : Category
+        + getDisplayName() : String
+        + getDescription() : String
+        + isUnlocked(s : GameState) : boolean
+        + apply(c : Coefficients, level : int, s : GameState) : void
+    }
+    enum HrStrategy {
+        CHEAP
+        EXPENSIVE
+        HUNTER
+    }
+    enum LocationStrategy {
+        SUBURBAN
+        PREMIUM_DOWNTOWN
+        ONLINE_DIGITAL
+    }
+    enum FeesStrategy {
+        HIGH
+        LOW
+        DYNAMIC
+    }
+    enum AudienceStrategy {
+        COMMON_FOLK
+        VIP
+        CORPORATE
+    }
+    enum RiskStrategy {
+        BASIC
+        ADVANCED
+        QUANT
+    }
+
+    CategoryStrategy <|.. HrStrategy
+    CategoryStrategy <|.. LocationStrategy
+    CategoryStrategy <|.. FeesStrategy
+    CategoryStrategy <|.. AudienceStrategy
+    CategoryStrategy <|.. RiskStrategy
+}
+
+package patterns.observer {
+    interface GameListener {
+        + onModelChanged(model : GameModel) : void
+    }
+}
+
+package patterns.command {
+    interface Command {
+        + execute() : void
+        + undo() : void
+        + describe() : String
+    }
+    class ChangeStrategyCommand
+    class LevelUpCommand
+    class CommandHistory {
+        - history : Deque<Command>
+        + execute(c : Command) : void
+        + undo() : boolean
+        + canUndo() : boolean
+        + clear() : void
+    }
+
+    Command <|.. ChangeStrategyCommand
+    Command <|.. LevelUpCommand
+    CommandHistory o-- Command
+}
+
+package patterns.factory {
+    class StrategyFactory <<Factory>> {
+        + {static} getOptions(c : Category) : CategoryStrategy[]
+        + {static} getDefault(c : Category) : CategoryStrategy
+    }
+    class EventFactory <<Factory>> {
+        + {static} createRandom(r : Random) : GameEvent
+    }
+}
+
+package model {
+    class GameModel <<Observer Subject>> {
+        - state : GameState
+        - engine : FinanceEngine
+        - history : CommandHistory
+        - listeners : List<GameListener>
+        + addListener(l : GameListener) : void
+        + notifyListeners() : void
+        + changeStrategy(c : Category, s : CategoryStrategy) : void
+        + levelUp(c : Category) : void
+        + endQuarter() : QuarterReport
+    }
+    class GameState
+    class FinanceEngine
+    class SynergyRules
+    class CategoryState
+    class Coefficients
+    class GameEvent
+    class QuarterReport
+    class HighScore
+
+    GameModel *-- GameState
+    GameModel *-- FinanceEngine
+    GameModel *-- CommandHistory
+    GameModel o-- GameListener
+    GameState *-- CategoryState
+    CategoryState o-- CategoryStrategy
+    FinanceEngine ..> Coefficients
+    FinanceEngine ..> SynergyRules
+    FinanceEngine ..> QuarterReport
+    FinanceEngine ..> GameEvent
+}
+
+package util {
+    class FileManager <<Singleton>> {
+        - {static} instance : FileManager
+        + {static} getInstance() : FileManager
+        + saveGame(s : GameState, p : Path) : void
+        + loadGame(p : Path) : GameState
+        + autoSave(s : GameState) : void
+        + loadAutoSave() : Optional<GameState>
+        + loadHighScores() : List<HighScore>
+        + addHighScore(h : HighScore) : void
+    }
+}
+
+package controller {
+    class GameController {
+        - model : GameModel
+        - frame : MainFrame
+        + onCategoryClicked(c : Category) : void
+        + onEndTurn() : void
+        + onUndo() : void
+        + onSaveGame() : void
+        + onLoadGame() : void
+    }
+}
+
+package view {
+    class MainFrame <<Observer>> {
+        - statusPanel : StatusPanel
+        - assetsGraph : LineGraphPanel
+        - cashGraph : LineGraphPanel
+        - actionPanel : ActionPanel
+        + onModelChanged(model : GameModel) : void
+    }
+    class StatusPanel
+    class LineGraphPanel
+    class ActionPanel
+    class GameMenuBar
+    class CategoryDialog
+    class QuarterReportDialog
+    class GameOverDialog
+    class HighScoreDialog
+
+    GameListener <|.. MainFrame
+    MainFrame *-- StatusPanel
+    MainFrame *-- LineGraphPanel
+    MainFrame *-- ActionPanel
+    MainFrame *-- GameMenuBar
+}
+
+package main {
+    class Main {
+        + {static} main(args : String[]) : void
+    }
+}
+
+GameController --> GameModel
+GameController --> MainFrame
+GameController ..> FileManager
+GameController ..> CategoryDialog
+GameController ..> QuarterReportDialog
+GameController ..> GameOverDialog
+GameController ..> HighScoreDialog
+GameController ..> NoMovesRemainingException
+GameController ..> StrategyLockedException
+GameController ..> MaxLevelReachedException
+GameController ..> InvalidSaveDataException
+
+StrategyFactory ..> CategoryStrategy
+EventFactory ..> GameEvent
+FileManager ..> InvalidSaveDataException
+FileManager ..> HighScore
+Main ..> GameModel
+Main ..> GameController
+Main ..> MainFrame
+@enduml
